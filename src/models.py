@@ -1,7 +1,8 @@
 """Pydantic data models for function definitions, prompts, and outputs."""
 
+import math
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 JsonSchemaType = Literal[
     "number",
@@ -73,3 +74,107 @@ class FunctionDefinition(BaseModel):
             if not param_name.strip():
                 raise ValueError("Parameter name cannot be empty.")
         return value
+
+
+class PromptTest(BaseModel):
+    """Single natural-language test request from the input test suite.
+
+    Attributes:
+        prompt: Exact natural-language prompt string to process.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    prompt: str
+
+
+class FunctionCallOutput(BaseModel):
+    """Structured function call result produced for a single prompt.
+
+    Attributes:
+        prompt: Original natural-language request string.
+        name: Selected function name to invoke.
+        parameters: Mapping of argument names to their extracted JSON values.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    prompt: str
+    name: str
+    parameters: dict[str, JsonValue]
+
+    @field_validator("name")
+    @classmethod
+    def validate_output_name(cls, value: str) -> str:
+        """Ensure the selected function name is non-empty."""
+        if not value.strip():
+            raise ValueError("Output function 'name' cannot be empty.")
+        return value
+
+    def validate_against_definition(
+        self, definition: FunctionDefinition
+    ) -> None:
+        """Verify that name, argument keys, types, and enums match schema.
+
+        Args:
+            definition: Target FunctionDefinition to validate against.
+
+        Raises:
+            ValueError: If function name, keys, types, or enum values mismatch.
+        """
+        if self.name != definition.name:
+            raise ValueError(
+                f"Function name '{self.name}' does not match "
+                f"definition '{definition.name}'."
+            )
+
+        expected_keys = set(definition.parameters.keys())
+        actual_keys = set(self.parameters.keys())
+        if actual_keys != expected_keys:
+            missing = expected_keys - actual_keys
+            extra = actual_keys - expected_keys
+            raise ValueError(
+                f"Parameter mismatch for '{self.name}': "
+                f"missing={missing}, extra={extra}."
+            )
+
+        for param_name, spec in definition.parameters.items():
+            val = self.parameters[param_name]
+            self._check_value_type(param_name, val, spec)
+
+    @staticmethod
+    def _check_value_type(
+        param_name: str, val: JsonValue, spec: ParameterSpec
+    ) -> None:
+        """Check a single argument value against its ParameterSpec."""
+        expected = spec.type
+        valid = False
+        if expected == "number":
+            valid = isinstance(val, float) and math.isfinite(val)
+        elif expected == "integer":
+            valid = isinstance(val, int) and not isinstance(val, bool)
+        elif expected == "string":
+            valid = isinstance(val, str)
+        elif expected == "boolean":
+            valid = isinstance(val, bool)
+        elif expected == "array":
+            valid = isinstance(val, list)
+        elif expected == "object":
+            valid = isinstance(val, dict)
+
+        if not valid:
+            raise ValueError(
+                f"Parameter '{param_name}' expected '{expected}', "
+                f"got {type(val).__name__} ({val!r})."
+            )
+
+        if spec.enum is not None:
+            matched = any(
+                isinstance(val, bool) is isinstance(item, bool) and val == item
+                for item in spec.enum
+            )
+            if not matched:
+                raise ValueError(
+                    f"Parameter '{param_name}' value {val!r} "
+                    f"not in allowed enum {spec.enum!r}."
+                )
