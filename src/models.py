@@ -37,3 +37,39 @@ class ParameterSpec(BaseModel):
         if value is not None and len(value) == 0:
             raise ValueError("Parameter 'enum' list cannot be empty.")
         return value
+
+
+class FunctionDefinition(BaseModel):
+    """Schema representation of a callable function from input definitions.
+
+    Attributes:
+        name: Unique identifier of the function to call.
+        description: Explanation of what the function does.
+        parameters: Mapping of argument names to their ParameterSpec.
+        returns: Specification of the function's return type.
+    """
+
+    name: str
+    description: str
+    parameters: dict[str, ParameterSpec]
+    returns: ParameterSpec
+
+    @field_validator("name")
+    @classmethod
+    def validate_function_name(cls, value: str) -> str:
+        """Ensure the function name is non-empty after stripping spaces."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Function 'name' cannot be empty.")
+        return cleaned
+
+    @field_validator("parameters")
+    @classmethod
+    def validate_parameter_names(
+        cls, value: dict[str, ParameterSpec]
+    ) -> dict[str, ParameterSpec]:
+        """Ensure no parameter key is an empty or whitespace-only string."""
+        for param_name in value:
+            if not param_name.strip():
+                raise ValueError("Parameter name cannot be empty.")
+        return value
