@@ -1,0 +1,96 @@
+"""Safe JSON input loading and output writing utilities."""
+
+import json
+from pathlib import Path
+from typing import Any
+from pydantic import ValidationError
+
+from src.models import FunctionDefinition
+
+
+def _read_json_list(file_path: Path, description: str) -> list[Any]:
+    """Read a JSON file safely and verify its root element is a list.
+
+    Args:
+        file_path: Path to the target JSON file.
+        description: Human-readable label used in error messages.
+
+    Returns:
+        Parsed Python list from the JSON file.
+
+    Raises:
+        FileNotFoundError: If the file does not exist or is not a regular file.
+        OSError: If the file cannot be read due to OS/permission issues.
+        ValueError: If the file contains malformed JSON or is not a JSON array.
+    """
+    if not file_path.exists():
+        raise FileNotFoundError(
+            f"{description} file not found: '{file_path}'."
+        )
+    if not file_path.is_file():
+        raise FileNotFoundError(
+            f"{description} path is not a file: '{file_path}'."
+        )
+
+    try:
+        with file_path.open("r", encoding="utf-8") as file_handle:
+            data = json.load(file_handle)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Invalid JSON in {description} ('{file_path}'): "
+            f"{exc.msg} at line {exc.lineno}, column {exc.colno}."
+        ) from exc
+    except OSError as exc:
+        raise OSError(
+            f"Could not read {description} ('{file_path}'): {exc}"
+        ) from exc
+
+    if not isinstance(data, list):
+        raise ValueError(
+            f"Expected a JSON array in {description} ('{file_path}'), "
+            f"got {type(data).__name__}."
+        )
+    return data
+
+
+def load_function_definitions(file_path: Path) -> list[FunctionDefinition]:
+    """Load and validate all callable function schemas from a JSON file.
+
+    Args:
+        file_path: Path to functions_definition.json.
+
+    Returns:
+        Non-empty list of validated FunctionDefinition instances.
+
+    Raises:
+        FileNotFoundError: If the definitions file is missing.
+        OSError: If reading the file fails.
+        ValueError: If JSON is malformed, empty, invalid, or has duplicates.
+    """
+    raw_items = _read_json_list(file_path, "function definitions")
+    if len(raw_items) == 0:
+        raise ValueError(
+            f"Function definitions file '{file_path}' cannot be empty."
+        )
+
+    definitions: list[FunctionDefinition] = []
+    seen_names: set[str] = set()
+
+    for index, item in enumerate(raw_items):
+        try:
+            func_def = FunctionDefinition.model_validate(item)
+        except ValidationError as exc:
+            raise ValueError(
+                f"Invalid function definition at index {index} "
+                f"in '{file_path}': {exc}"
+            ) from exc
+
+        if func_def.name in seen_names:
+            raise ValueError(
+                f"Duplicate function name '{func_def.name}' "
+                f"in '{file_path}'."
+            )
+        seen_names.add(func_def.name)
+        definitions.append(func_def)
+
+    return definitions
