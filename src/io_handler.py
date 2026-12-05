@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 from pydantic import ValidationError
 
-from src.models import FunctionDefinition
+from src.models import FunctionDefinition, PromptTest
 
 
 def _read_json_list(file_path: Path, description: str) -> list[Any]:
@@ -94,3 +94,33 @@ def load_function_definitions(file_path: Path) -> list[FunctionDefinition]:
         definitions.append(func_def)
 
     return definitions
+
+
+def load_prompt_tests(file_path: Path) -> list[PromptTest]:
+    """Load and validate natural-language test prompts from a JSON file.
+
+    Args:
+        file_path: Path to function_calling_tests.json.
+
+    Returns:
+        List of validated PromptTest instances in their original order.
+
+    Raises:
+        FileNotFoundError: If the prompts file is missing.
+        OSError: If reading the file fails.
+        ValueError: If JSON is malformed or any entry violates PromptTest.
+    """
+    raw_items = _read_json_list(file_path, "prompt tests")
+    prompts: list[PromptTest] = []
+
+    for index, item in enumerate(raw_items):
+        try:
+            prompt_test = PromptTest.model_validate(item)
+        except ValidationError as exc:
+            raise ValueError(
+                f"Invalid prompt entry at index {index} "
+                f"in '{file_path}': {exc}"
+            ) from exc
+        prompts.append(prompt_test)
+
+    return prompts
