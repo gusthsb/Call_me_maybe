@@ -2,6 +2,7 @@
 
 import math
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 JsonSchemaType = Literal[

@@ -3,9 +3,10 @@
 import json
 from pathlib import Path
 from typing import Any
+
 from pydantic import ValidationError
 
-from src.models import FunctionDefinition, PromptTest
+from src.models import FunctionCallOutput, FunctionDefinition, PromptTest
 
 
 def _read_json_list(file_path: Path, description: str) -> list[Any]:
@@ -124,3 +125,43 @@ def load_prompt_tests(file_path: Path) -> list[PromptTest]:
         prompts.append(prompt_test)
 
     return prompts
+
+
+def save_function_calls(
+    results: list[FunctionCallOutput], file_path: Path
+) -> None:
+    """Serialize validated function call outputs to a formatted JSON file.
+
+    Automatically creates parent directories (e.g. data/output/) if missing.
+
+    Args:
+        results: Ordered list of validated FunctionCallOutput objects.
+        file_path: Destination JSON file path.
+
+    Raises:
+        IsADirectoryError: If file_path points to an existing directory.
+        OSError: If directory creation or file writing fails.
+        ValueError: If serialization encounters non-JSON values (e.g. NaN).
+    """
+    if file_path.exists() and file_path.is_dir():
+        raise IsADirectoryError(
+            f"Output path '{file_path}' is an existing directory."
+        )
+
+    payload = [item.model_dump() for item in results]
+
+    try:
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        with file_path.open("w", encoding="utf-8") as file_handle:
+            json.dump(
+                payload,
+                file_handle,
+                indent=2,
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+            file_handle.write("\n")
+    except OSError as exc:
+        raise OSError(
+            f"Could not write output file '{file_path}': {exc}"
+        ) from exc
