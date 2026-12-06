@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 def _build_byte_decoder() -> dict[str, int]:
-    """Build the inverse GPT-2/Qwen byte-level BPE mapping (char -> byte).
+    """Build the inverse byte-level BPE mapping (char -> byte).
 
     Maps each of the 256 printable Unicode symbols used in vocab.json back
     to its original raw byte value (0..255), e.g. 'Ġ' -> 32 (space) and
