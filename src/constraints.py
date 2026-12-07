@@ -76,7 +76,7 @@ def check_number_buffer(buffer: str, next_literal: str) -> PrefixStatus:
     """Check whether buffer is a valid JSON float prefix or completed value.
 
     Enforces a decimal point (e.g. 2.0 instead of 2) so json.loads() always
-    produces a Python float as required by the evaluation specification.
+    produces a float.
 
     Args:
         buffer: Accumulated text generated for the current float parameter.
