@@ -12,6 +12,9 @@ _COMPLETE_FLOAT_RE = re.compile(
     r"^-?(?:0|[1-9][0-9]*)\.[0-9]+(?:[eE][+-]?[0-9]+)?$"
 )
 _MAX_NUMERIC_CHARS = 24
+_MAX_STRING_CHARS = 512
+_SIMPLE_ESCAPES = frozenset({'"', "\\", "/", "b", "f", "n", "r", "t"})
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
 
 
 class PrefixStatus(BaseModel):
@@ -116,3 +119,58 @@ def check_number_buffer(buffer: str, next_literal: str) -> PrefixStatus:
     if _PARTIAL_FLOAT_RE.match(buffer) is not None:
         return _INCOMPLETE
     return _INVALID
+
+
+def check_string_buffer(buffer: str, next_literal: str) -> PrefixStatus:
+    """Check whether buffer is a valid JSON string body (after opening quote).
+
+    Walks character-by-character enforcing RFC 8259 string rules.
+
+    Args:
+        buffer: Characters generated after the opening '"' of the JSON string.
+        next_literal: Exact structural JSON text expected after closing '"'.
+
+    Returns:
+        PrefixStatus describing validity and whether the string closed cleanly.
+    """
+    idx = 0
+    length = len(buffer)
+
+    while idx < length:
+        if idx >= _MAX_STRING_CHARS:
+            return _INVALID
+
+        ch = buffer[idx]
+        if ch == '"':
+            rest = buffer[idx + 1:]
+            if next_literal.startswith(rest):
+                return PrefixStatus(
+                    is_valid=True,
+                    is_complete=True,
+                    consumed_next=len(rest),
+                )
+            return _INVALID
+
+        if ch == "\\":
+            if idx + 1 == length:
+                return _INCOMPLETE
+            esc = buffer[idx + 1]
+            if esc in _SIMPLE_ESCAPES:
+                idx += 2
+                continue
+            if esc == "u":
+                hex_part = buffer[idx + 2:idx + 6]
+                if not all(h in _HEX_CHARS for h in hex_part):
+                    return _INVALID
+                if len(hex_part) < 4:
+                    return _INCOMPLETE
+                idx += 6
+                continue
+            return _INVALID
+
+        if ord(ch) < 0x20:
+            return _INVALID
+
+        idx += 1
+
+    return _INCOMPLETE
