@@ -14,7 +14,7 @@ _COMPLETE_FLOAT_RE = re.compile(
 _MAX_NUMERIC_CHARS = 24
 _MAX_STRING_CHARS = 512
 _SIMPLE_ESCAPES = frozenset({'"', "\\", "/", "b", "f", "n", "r", "t"})
-_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+_HEX_ESCAPE_CHARS = frozenset("0123456789abcdefABCDEF")
 
 
 class PrefixStatus(BaseModel):
@@ -137,9 +137,6 @@ def check_string_buffer(buffer: str, next_literal: str) -> PrefixStatus:
     length = len(buffer)
 
     while idx < length:
-        if idx >= _MAX_STRING_CHARS:
-            return _INVALID
-
         ch = buffer[idx]
         if ch == '"':
             rest = buffer[idx + 1:]
@@ -151,6 +148,9 @@ def check_string_buffer(buffer: str, next_literal: str) -> PrefixStatus:
                 )
             return _INVALID
 
+        if idx >= _MAX_STRING_CHARS:
+            return _INVALID
+
         if ch == "\\":
             if idx + 1 == length:
                 return _INCOMPLETE
@@ -160,7 +160,7 @@ def check_string_buffer(buffer: str, next_literal: str) -> PrefixStatus:
                 continue
             if esc == "u":
                 hex_part = buffer[idx + 2:idx + 6]
-                if not all(h in _HEX_CHARS for h in hex_part):
+                if not all(h in _HEX_ESCAPE_CHARS for h in hex_part):
                     return _INVALID
                 if len(hex_part) < 4:
                     return _INCOMPLETE
