@@ -23,6 +23,7 @@ llm-sdk = { path = "llm_sdk" }
 
 [tool.mypy]
 python_version = "3.10"
+mypy_path = "llm_sdk"
 warn_return_any = true
 warn_unused_ignores = true
 ignore_missing_imports = true
@@ -33,3 +34,7 @@ exclude = [
     "^moulinette/",
     "^\\.venv/",
 ]
+
+[[tool.mypy.overrides]]
+module = "llm_sdk.*"
+follow_imports = "silent"

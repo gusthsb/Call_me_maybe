@@ -122,18 +122,25 @@ def check_number_buffer(buffer: str, next_literal: str) -> PrefixStatus:
 
 
 def check_string_buffer(buffer: str, next_literal: str) -> PrefixStatus:
-    """Check whether buffer is a valid JSON string body (after opening quote).
+    """Check whether buffer is a valid JSON string literal starting with ' "'.
 
     Walks character-by-character enforcing RFC 8259 string rules.
 
     Args:
-        buffer: Characters generated after the opening '"' of the JSON string.
+        buffer: Characters generated right after ':' (starting with ' "').
         next_literal: Exact structural JSON text expected after closing '"'.
 
     Returns:
         PrefixStatus describing validity and whether the string closed cleanly.
     """
-    idx = 0
+    if not buffer:
+        return _INCOMPLETE
+    if len(buffer) == 1:
+        return _INCOMPLETE if buffer == " " else _INVALID
+    if not buffer.startswith(' "'):
+        return _INVALID
+
+    idx = 2
     length = len(buffer)
 
     while idx < length:

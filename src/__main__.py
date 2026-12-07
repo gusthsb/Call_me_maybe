@@ -2,13 +2,24 @@
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from src.decoder import ConstrainedDecoder
+from src.io_handler import (
+    load_function_definitions,
+    load_prompt_tests,
+    save_function_calls,
+)
+from src.models import FunctionCallOutput
 
 
 class CLIConfig(BaseModel):
     """Validated CLI configuration paths."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     functions_definition: Path = Field(
         default=Path("data/input/functions_definition.json")
@@ -72,14 +83,40 @@ def main(argv: list[str] | None = None) -> int:
         Process exit code (0 on success, non-zero on error).
     """
     try:
+        start_time = time.perf_counter()
         config = parse_args(argv)
+
+        functions = load_function_definitions(config.functions_definition)
+        prompts = load_prompt_tests(config.input_file)
+
+        results: list[FunctionCallOutput] = []
+        if prompts:
+            print("Loading LLM and vocabulary...", flush=True)
+            decoder = ConstrainedDecoder.from_model_name()
+
+            total = len(prompts)
+            for idx, item in enumerate(prompts, start=1):
+                call = decoder.generate_call(item.prompt, functions)
+                results.append(call)
+                print(
+                    f"[{idx}/{total}] {item.prompt!r} -> "
+                    f"{call.name}({call.parameters})",
+                    flush=True,
+                )
+
+        save_function_calls(results, config.output_file)
+        elapsed = time.perf_counter() - start_time
         print(
-            f"Configured with:\n"
-            f"  functions_definition: {config.functions_definition}\n"
-            f"  input:                {config.input_file}\n"
-            f"  output:               {config.output_file}"
+            f"Saved {len(results)} function call(s) to "
+            f"'{config.output_file}' in {elapsed:.2f}s.",
+            flush=True,
         )
         return 0
+    except SystemExit as exc:
+        return int(exc.code) if isinstance(exc.code, int) else 1
+    except KeyboardInterrupt:
+        print("\nExecution interrupted by user.", file=sys.stderr)
+        return 130
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
