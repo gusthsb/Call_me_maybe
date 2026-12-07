@@ -174,3 +174,50 @@ def check_string_buffer(buffer: str, next_literal: str) -> PrefixStatus:
         idx += 1
 
     return _INCOMPLETE
+
+
+def check_literal_choices(
+    buffer: str, choices: list[str], next_literal: str
+) -> PrefixStatus:
+    """Check whether buffer matches a prefix or full value from fixed choices.
+
+    Used for function name selection, JSON booleans ('true', 'false'), and
+    schema enum constraints.
+
+    Args:
+        buffer: Accumulated text generated for the constrained slot.
+        choices: Exact JSON-encoded strings allowed at this position.
+        next_literal: Structural JSON text expected right after the choice.
+
+    Returns:
+        PrefixStatus indicating validity and completion state.
+    """
+    if not buffer:
+        return _INCOMPLETE
+
+    has_longer_prefix = any(
+        len(choice) > len(buffer) and choice.startswith(buffer)
+        for choice in choices
+    )
+
+    for choice in choices:
+        if buffer == choice and not has_longer_prefix:
+            return PrefixStatus(
+                is_valid=True,
+                is_complete=True,
+                consumed_next=0,
+            )
+        full_target = choice + next_literal
+        if (
+            len(choice) < len(buffer) <= len(full_target)
+            and full_target.startswith(buffer)
+        ):
+            return PrefixStatus(
+                is_valid=True,
+                is_complete=True,
+                consumed_next=len(buffer) - len(choice),
+            )
+
+    if has_longer_prefix or buffer in choices:
+        return _INCOMPLETE
+    return _INVALID
