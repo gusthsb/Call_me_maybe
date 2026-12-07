@@ -39,13 +39,20 @@ def build_prompt(
     )
     system_msg = (
         "You are a precise function-calling engine. "
-        "Select the single best function from the available tools and "
-        "extract its exact arguments from the user request.\n"
+        "Choose the single best tool for the user request and extract "
+        "accurate parameter values.\n"
         "Rules:\n"
-        "- Output ONLY a JSON object with keys \"name\" and \"parameters\".\n"
-        "- Format 'number' values as floats with a decimal point (e.g. 2.0).\n"
-        "- Format 'integer' values as whole integers (e.g. 4).\n"
-        "- Escape backslashes and quotes properly in JSON strings.\n\n"
+        "- Output ONLY valid JSON matching: "
+        '{"name": "<tool>", "parameters": {...}}\n'
+        "- Format 'number' as float with decimals (e.g. 2.0) and "
+        "'integer' as whole int (e.g. 4).\n"
+        "- Strip outer quotes that merely wrap an argument in the prompt "
+        "(e.g. 'hello' -> \"hello\"), unless quotes belong inside the text.\n"
+        "- For regex or symbol arguments, output the actual regex pattern "
+        "or symbol (e.g. '*' instead of 'asterisks') and escape '\\' as "
+        "'\\\\'.\n"
+        'Example output: {"name": "fn_demo", "parameters": {"x": 2.0, '
+        '"s": "abc"}}\n\n'
         f"Available tools:\n{tools_block}"
     )
     return (
