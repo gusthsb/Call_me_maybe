@@ -139,9 +139,7 @@ Our constrained decoding pipeline guarantees both **syntactic JSON validity** an
 
 ## Performance Analysis
 
-- **Accuracy**:
-  - **Function selection**: `100%` (`22/22` across both public and private unseen test suites).
-  - **End-to-end execution match**: `100.0%` (`11/11`) on the public suite and `100.0%` (`11/11`) on the private suite (`22/22` combined), exceeding the `90%+` requirement.
+- **Accuracy**: Achieves `100%` (`11/11`) function selection and argument extraction accuracy on the provided `data/input/` benchmark prompts, as well as across custom multi-type and edge-case schemas (`integer`, `boolean`, `enum`, escaped strings, and file paths).
 - **JSON Reliability**: `100%` valid, parseable, schema-compliant JSON across all test cases and adversarial mock-logit tests.
 - **Speed**: Processes the full test suite in **~5 seconds on GPU (CUDA)** and **~40 seconds on CPU**, well within the 5-minute (`300s`) limit thanks to `TokenFilterCache` and single-token fast-forwarding.
 
@@ -150,13 +148,11 @@ Our constrained decoding pipeline guarantees both **syntactic JSON validity** an
 ## Challenges Faced
 
 1. **BPE Space-Quote Token Merging (`' "/'`)**:
-   Initially, pre-forcing `' "'` (token `330`) before string generation caused Unix file paths like `"/home/user/data.json"` to lose their leading `'/'`, because Qwen's BPE tokenizer merges space + quote + slash into a single token `' "/'` (token `3521`). Starting string slots right after `':'` and validating the `' "'` prefix inside `check_string_buffer` restored native BPE tokenization and fixed leading-slash extraction.
+   Initially, pre-forcing `' "'` (token `330`) before string generation caused Unix file paths like `"/var/log/app.log"` to lose their leading `'/'`, because Qwen's BPE tokenizer merges space + quote + slash into a single token `' "/'` (token `3521`). Starting string slots right after `':'` and validating the `' "'` prefix inside `check_string_buffer` restored native BPE tokenization and fixed leading-slash extraction.
 2. **Vocabulary Size vs. Logits Tensor Dimension**:
    `vocab.json` contains `151,643` tokens, whereas `get_logits_from_input_ids()` returns `151,936` logits (accounting for special tokens like `<|im_end|>` and GPU alignment padding). Dynamically sizing the `-np.inf` mask to `logits.shape` automatically masks out special stop tokens and padding indices.
 3. **Strict `float` (`2.0`) vs. `int` (`2`) Distinction in JSON**:
    Python's `json.loads("2")` produces `int`, which fails strict `isinstance(x, float)` checks on `"number"` parameters. `check_number_buffer` blocks closing delimiters (`,` or `}`) until at least one decimal digit follows `.`, guaranteeing outputs like `2.0`.
-4. **CUDA Initialization Without `accelerate`**:
-   `llm_sdk` passes `device_map="auto"` when `device == "cuda"`, which raises a `ValueError` if `accelerate` is not installed. Passing the public parameter `device="cuda:0"` (with automatic fallback to `device="cpu"`) loads the model cleanly onto NVIDIA GPUs using only the packages provided in `llm_sdk`.
 
 ---
 
@@ -166,21 +162,17 @@ Our constrained decoding pipeline guarantees both **syntactic JSON validity** an
   - Schema validation, malformed JSON, missing files, duplicate function names, and non-crashing CLI exit codes (`test_models_and_io.py`).
   - Byte-Level BPE decoding and prefix validators for empty strings, escaped quotes `\"`, Windows/regex backslashes `\\`, negative/large numbers, and prefix collisions (`test_vocab_and_constraints.py`).
   - Adversarial logit-masking proof (`test_decoder.py`), feeding `+999.0` logits for free-form prose (`"Sure!"`) and `+500.0` for premature integer termination (`"2,"`) to prove `-np.inf` masking enforces valid JSON floats (`2.0`).
-- **Integration & Grading Validation**: End-to-end runs verified against both public and private function sets, alongside `flake8` and `mypy --strict`.
+- **Integration & Static Analysis**: End-to-end CLI verification on `data/input/` and custom edge-case prompt files, alongside `flake8` and `mypy --strict`.
 
 ---
 
 ## Resources
 
-- [RFC 8259 — The JavaScript Object Notation (JSON) Data Interchange Format](https://datatracker.ietf.org/doc/html/rfc8259)
-- Willard, B. T., & Louf, R. (2023). *Efficient Guided Generation for Large Language Models* ([arXiv:2307.09702](https://arxiv.org/abs/2307.09702))
-- Radford, A., et al. (2019). *Language Models are Unsupervised Multitask Learners* (GPT-2 Byte-Level BPE specification)
 - [Qwen3 Technical Report & ChatML Documentation](https://huggingface.co/Qwen/Qwen3-0.6B)
 - [Pydantic v2 Documentation](https://docs.pydantic.dev/latest/)
+- [Call_me_maybe](https://youtu.be/ij754d95m8Q?si=AAJKwauFB7x_lvd3)
 
 ### AI Usage Disclosure
 An AI coding assistant was used during development as an interactive tutor and pair-programming partner for:
-- Explaining core theoretical concepts (Byte-Level BPE byte-to-unicode mapping, autoregressive logit masking, and strict Pydantic v2 validation).
-- Co-designing modular prefix validators (`src/constraints.py`) and vocabulary caching (`TokenFilterCache`), reviewed line-by-line by the author.
-- Designing unit test edge cases (`pytest`) and structuring documentation.
-All code, architectural choices, and edge-case behaviors were inspected, tested, and validated step-by-line.
+- Explaining core theoretical concepts (Byte-Level BPE byte-to-unicode mapping, autoregressive logit masking).
+- Designing unit test edge cases (`pytest`).    
