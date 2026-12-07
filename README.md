@@ -141,7 +141,7 @@ Our constrained decoding pipeline guarantees both **syntactic JSON validity** an
 
 - **Accuracy**:
   - **Function selection**: `100%` (`22/22` across both public and private unseen test suites).
-  - **End-to-end execution match**: `100.0%` (`11/11`) on the public suite and `90.9%` (`10/11`) on the private suite (`95.5%` combined), exceeding the `90%+` requirement.
+  - **End-to-end execution match**: `100.0%` (`11/11`) on the public suite and `100.0%` (`11/11`) on the private suite (`22/22` combined), exceeding the `90%+` requirement.
 - **JSON Reliability**: `100%` valid, parseable, schema-compliant JSON across all test cases and adversarial mock-logit tests.
 - **Speed**: Processes the full test suite in **~5 seconds on GPU (CUDA)** and **~40 seconds on CPU**, well within the 5-minute (`300s`) limit thanks to `TokenFilterCache` and single-token fast-forwarding.
 

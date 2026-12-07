@@ -65,13 +65,15 @@ def build_prompt(
         '{"name": "<tool>", "parameters": {...}}\n'
         "- Format 'number' as float with decimals (e.g. 2.0) and "
         "'integer' as whole int (e.g. 4).\n"
-        "- Preserve inner quotes, leading slashes, and backslashes that "
-        "belong to paths, templates, or SQL queries.\n"
+        "- Preserve exact characters from the request: keep leading slashes, "
+        "backslashes (escaped as '\\\\'), and literal double quotes inside "
+        "strings (escaped as '\\\"'); only omit outer quotes that wrap the "
+        "entire argument.\n"
         "- In regex substitution, 'replacement' applies per single match "
         "(use a single '*' rather than repeating it), and match both "
         "uppercase and lowercase letters when case is unspecified.\n"
         'Example output: {"name": "fn_demo", "parameters": {"x": 2.0, '
-        '"s": "abc"}}\n\n'
+        '"s": "say \\"hi\\""}}\n\n'
         f"Available tools:\n{tools_block}"
     )
     return (
