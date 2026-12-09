@@ -158,7 +158,7 @@ Our constrained decoding pipeline guarantees both **syntactic JSON validity** an
 
 ## Testing Strategy
 
-- **Unit Tests (`tests/`)**: 12 `pytest` tests verifying:
+- **Unit Tests (`tests/`)**: 13 `pytest` tests verifying:
   - Schema validation, malformed JSON, missing files, duplicate function names, and non-crashing CLI exit codes (`test_models_and_io.py`).
   - Byte-Level BPE decoding and prefix validators for empty strings, escaped quotes `\"`, Windows/regex backslashes `\\`, negative/large numbers, and prefix collisions (`test_vocab_and_constraints.py`).
   - Adversarial logit-masking proof (`test_decoder.py`), feeding `+999.0` logits for free-form prose (`"Sure!"`) and `+500.0` for premature integer termination (`"2,"`) to prove `-np.inf` masking enforces valid JSON floats (`2.0`).
