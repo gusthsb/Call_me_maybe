@@ -1,27 +1,10 @@
-# Virtual environments
 .venv/
-venv/
-ENV/
-
-# Python caches & bytecode
 __pycache__/
-*.py[cod]
-*$py.class
+*.pyc
 .mypy_cache/
 .pytest_cache/
-.ruff_cache/
 *.egg-info/
-dist/
 build/
-
-# Project output directories (must NOT be submitted per subject Ch. VIII)
 output/
 data/output/
-
-# Local grading tool (not part of student submission)
-moulinette/
-
-# OS / IDE artifacts
-.DS_Store
 .vscode/
-.idea/
