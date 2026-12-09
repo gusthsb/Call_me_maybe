@@ -7,6 +7,5 @@ exclude =
     .mypy_cache,
     .pytest_cache,
     llm_sdk,
-    moulinette,
     build,
     dist
