@@ -3,7 +3,14 @@
 import math
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    field_validator,
+    model_validator,
+)
 
 JsonSchemaType = Literal[
     "number",
@@ -39,6 +46,26 @@ class ParameterSpec(BaseModel):
         if value is not None and len(value) == 0:
             raise ValueError("Parameter 'enum' list cannot be empty.")
         return value
+
+    @model_validator(mode="after")
+    def validate_enum_matches_type(self) -> "ParameterSpec":
+        """Ensure every enum option is compatible with the declared type."""
+        if self.enum is None:
+            return self
+        for item in self.enum:
+            if self.type == "string" and not isinstance(item, str):
+                raise ValueError(f"Enum item {item!r} must be a string.")
+            if self.type == "boolean" and not isinstance(item, bool):
+                raise ValueError(f"Enum item {item!r} must be a boolean.")
+            if self.type == "integer" and (
+                not isinstance(item, int) or isinstance(item, bool)
+            ):
+                raise ValueError(f"Enum item {item!r} must be an integer.")
+            if self.type == "number" and (
+                not isinstance(item, (int, float)) or isinstance(item, bool)
+            ):
+                raise ValueError(f"Enum item {item!r} must be a number.")
+        return self
 
 
 class FunctionDefinition(BaseModel):

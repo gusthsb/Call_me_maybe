@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from src.constraints import (
+    check_container_buffer,
     check_integer_buffer,
     check_literal_choices,
     check_number_buffer,
@@ -89,3 +90,20 @@ def test_literal_choices_handles_prefix_collisions() -> None:
     assert ambiguous.is_valid and not ambiguous.is_complete
     resolved = check_literal_choices(" 1.0}", num_enum, "}}")
     assert resolved.is_complete and resolved.consumed_next == 1
+
+
+def test_large_number_reserves_decimal_room_and_containers() -> None:
+    """Prevent float deadlock at max digits and validate array/object JSON."""
+    # 30 integer digits allowed, 31st blocked so '.0' still fits inside 32 cap
+    thirty_digits = "9" * 30
+    assert check_number_buffer(thirty_digits, "}}").is_valid
+    assert not check_number_buffer(thirty_digits + "9", "}}").is_valid
+    assert check_number_buffer(thirty_digits + ".0}", "}}").is_complete
+
+    # Valid array and object containers pass; trailing comma fails
+    arr_ok = check_container_buffer(' [1, "a", true]}', "[", "]", "}}")
+    assert arr_ok.is_complete and arr_ok.consumed_next == 1
+    assert not check_container_buffer(" [1, ]", "[", "]", "}}").is_valid
+
+    obj_ok = check_container_buffer(' {"k": 2.0}', "{", "}", "}}")
+    assert obj_ok.is_complete and obj_ok.consumed_next == 0

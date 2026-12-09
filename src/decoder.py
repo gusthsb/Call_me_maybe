@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from src.constraints import (
     PrefixStatus,
+    check_container_buffer,
     check_integer_buffer,
     check_literal_choices,
     check_number_buffer,
@@ -178,7 +179,12 @@ def _enum_choices_for_spec(spec: ParameterSpec) -> list[str]:
 
 def _value_prefix_for_spec(spec: ParameterSpec) -> str:
     """Return deterministic prefix placed right after ':' for a parameter."""
-    if spec.enum is not None or spec.type in ("string", "boolean"):
+    if spec.enum is not None or spec.type in (
+        "string",
+        "boolean",
+        "array",
+        "object",
+    ):
         return ""
     return " "
 
@@ -328,6 +334,21 @@ class ConstrainedDecoder(BaseModel):
                         buffer + text, next_literal
                     ).is_valid
                 ]
+            elif spec is not None and spec.type in ("array", "object"):
+                open_ch = "[" if spec.type == "array" else "{"
+                close_ch = "]" if spec.type == "array" else "}"
+                candidates = (
+                    self.cache.by_first_char.get(" ", [])
+                    if not buffer
+                    else self.cache.all_printable
+                )
+                allowed = [
+                    tid
+                    for tid, text in candidates
+                    if check_container_buffer(
+                        buffer + text, open_ch, close_ch, next_literal
+                    ).is_valid
+                ]
             else:
                 raise ValueError(f"Unsupported parameter spec: {spec!r}")
 
@@ -357,6 +378,10 @@ class ConstrainedDecoder(BaseModel):
             return check_string_buffer(buffer, next_literal)
         if spec.type == "integer":
             return check_integer_buffer(buffer, next_literal)
+        if spec.type == "array":
+            return check_container_buffer(buffer, "[", "]", next_literal)
+        if spec.type == "object":
+            return check_container_buffer(buffer, "{", "}", next_literal)
         return check_number_buffer(buffer, next_literal)
 
     def generate_call(

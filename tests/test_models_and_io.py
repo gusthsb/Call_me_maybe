@@ -28,6 +28,12 @@ def test_parameter_spec_rejects_unknown_type_and_empty_enum() -> None:
     with pytest.raises(ValidationError):
         ParameterSpec(type="string", enum=[])
 
+    with pytest.raises(ValidationError):
+        ParameterSpec(type="integer", enum=["wrong"])
+
+    with pytest.raises(ValidationError):
+        ParameterSpec(type="integer", enum=[True])
+
 
 def test_function_definition_rejects_blank_names() -> None:
     """Reject empty function names and whitespace-only parameter keys."""
