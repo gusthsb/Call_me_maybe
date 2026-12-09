@@ -31,7 +31,6 @@ disallow_untyped_defs = true
 check_untyped_defs = true
 exclude = [
     "^llm_sdk/",
-    "^moulinette/",
     "^\\.venv/",
 ]
 
