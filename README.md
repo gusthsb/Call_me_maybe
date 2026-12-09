@@ -175,4 +175,5 @@ Our constrained decoding pipeline guarantees both **syntactic JSON validity** an
 ### AI Usage Disclosure
 An AI coding assistant was used during development as an interactive tutor and pair-programming partner for:
 - Explaining core theoretical concepts (Byte-Level BPE byte-to-unicode mapping, autoregressive logit masking).
-- Designing unit test edge cases (`pytest`).    
+- Helpign to designing unit test edge cases (`pytest`).
+- Fix minnor errors and bugs in the project

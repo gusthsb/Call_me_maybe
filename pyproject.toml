@@ -35,5 +35,16 @@ exclude = [
 ]
 
 [[tool.mypy.overrides]]
-module = "llm_sdk.*"
+module = ["llm_sdk", "llm_sdk.*"]
 follow_imports = "silent"
+
+[[tool.mypy.overrides]]
+module = [
+    "torch",
+    "torch.*",
+    "transformers",
+    "transformers.*",
+    "huggingface_hub",
+    "huggingface_hub.*",
+]
+follow_imports = "skip"
