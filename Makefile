@@ -9,7 +9,7 @@ export UV_PROJECT_ENVIRONMENT ?= $(CACHE_BASE)/venv
 
 UV := $(shell command -v uv 2>/dev/null || echo $(UV_PROJECT_ENVIRONMENT)/bin/uv)
 
-.PHONY: install run debug clean lint lint-strict test
+.PHONY: install run debug clean fclean lint lint-strict test
 
 install:
 	$(UV) sync
@@ -23,6 +23,9 @@ debug:
 clean:
 	rm -rf __pycache__ .mypy_cache .pytest_cache
 	find src tests -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+
+fclean: clean
+	rm -rf .venv $(UV_PROJECT_ENVIRONMENT)
 
 lint:
 	$(UV) run flake8 .
