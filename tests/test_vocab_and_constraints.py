@@ -25,7 +25,7 @@ def test_vocabulary_decodes_bpe_spaces_newlines_and_utf8(
         'Ġ"': 2,
         "Ċ": 3,
         "Ã£": 4,
-        "Ã": 5,  # Incomplete 2-byte UTF-8 sequence (0xC3 alone) -> skipped
+        "Ã": 5,
     }
     vocab_file.write_text(
         json.dumps(vocab_data, ensure_ascii=False), encoding="utf-8"
@@ -49,7 +49,6 @@ def test_integer_and_float_buffer_constraints() -> None:
     assert not check_integer_buffer("01", "}}").is_valid
     assert not check_integer_buffer("-,", "}}").is_valid
 
-    # Float ('number') requires decimal point: '2,' is blocked, '2.0,' passes
     assert not check_number_buffer("2,", ', "b": ').is_valid
     assert not check_number_buffer(".5", "}}").is_valid
     assert check_number_buffer("2.0, ", ', "b": ').is_complete
@@ -59,20 +58,16 @@ def test_integer_and_float_buffer_constraints() -> None:
 
 def test_string_buffer_escapes_empty_and_control_chars() -> None:
     """Check empty strings, escaped quotes/slashes, hex, and raw newlines."""
-    # Empty string: ' ""' followed by delimiter
     assert check_string_buffer(' ""', "}}").is_complete
 
-    # Escaped quotes inside string stay incomplete until unescaped closing '"'
     in_progress = check_string_buffer(' "Say \\"hello\\"', "}}")
     assert in_progress.is_valid and not in_progress.is_complete
     done = check_string_buffer(' "Say \\"hello\\""}', "}}")
     assert done.is_complete and done.consumed_next == 1
 
-    # Single-backslash invalid JSON escape '\d' is rejected; '\\d+' passes
     assert not check_string_buffer(' "\\d+"', "}}").is_valid
     assert check_string_buffer(' "\\\\d+"}', "}}").is_complete
 
-    # Unicode escape \u00e9 passes; invalid \u00zz fails; raw newline fails
     assert check_string_buffer(' "\\u00e9"', "}}").is_complete
     assert not check_string_buffer(' "\\u00zz"', "}}").is_valid
     assert not check_string_buffer(' "line1\nline2"', "}}").is_valid
@@ -94,13 +89,11 @@ def test_literal_choices_handles_prefix_collisions() -> None:
 
 def test_large_number_reserves_decimal_room_and_containers() -> None:
     """Prevent float deadlock at max digits and validate array/object JSON."""
-    # 30 integer digits allowed, 31st blocked so '.0' still fits inside 32 cap
     thirty_digits = "9" * 30
     assert check_number_buffer(thirty_digits, "}}").is_valid
     assert not check_number_buffer(thirty_digits + "9", "}}").is_valid
     assert check_number_buffer(thirty_digits + ".0}", "}}").is_complete
 
-    # Valid array and object containers pass; trailing comma fails
     arr_ok = check_container_buffer(' [1, "a", true]}', "[", "]", "}}")
     assert arr_ok.is_complete and arr_ok.consumed_next == 1
     assert not check_container_buffer(" [1, ]", "[", "]", "}}").is_valid

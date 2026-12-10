@@ -90,7 +90,6 @@ def test_output_validation_strict_float_int_bool_and_enum() -> None:
     )
     valid_out.validate_against_definition(fn_def)
 
-    # Integer 2 instead of float 2.0 must fail for 'number'
     bad_float = FunctionCallOutput(
         prompt="test",
         name="fn_check",
@@ -99,7 +98,6 @@ def test_output_validation_strict_float_int_bool_and_enum() -> None:
     with pytest.raises(ValueError, match="expected 'number'"):
         bad_float.validate_against_definition(fn_def)
 
-    # Boolean True must NOT pass as an 'integer' despite isinstance(True, int)
     bad_int = FunctionCallOutput(
         prompt="test",
         name="fn_check",
@@ -108,7 +106,6 @@ def test_output_validation_strict_float_int_bool_and_enum() -> None:
     with pytest.raises(ValueError, match="expected 'integer'"):
         bad_int.validate_against_definition(fn_def)
 
-    # Value outside enum must fail
     bad_enum = FunctionCallOutput(
         prompt="test",
         name="fn_check",

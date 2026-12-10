@@ -33,13 +33,13 @@ def test_constrained_decoder_blocks_invalid_high_logit_tokens() -> None:
     that constrained decoding strictly enforces valid JSON and schema types.
     """
     id_to_text = {
-        0: "Sure! The answer is 5",  # Invalid prose (given +999.0 logit!)
-        1: ' "fn_add"',              # Valid function choice
-        2: "2",                      # Digit '2'
-        3: ",",                      # Premature comma (+500.0 before '.')
-        4: ".",                      # Decimal point
-        5: "0",                      # Decimal digit '0'
-        6: "}}",                     # Closing braces
+        0: "Sure! The answer is 5",
+        1: ' "fn_add"',
+        2: "2",
+        3: ",",
+        4: ".",
+        5: "0",
+        6: "}}",
     }
     vocab = Vocabulary(id_to_text=id_to_text, raw_vocab_size=len(id_to_text))
     cache = TokenFilterCache.from_vocabulary(vocab)
@@ -47,24 +47,12 @@ def test_constrained_decoder_blocks_invalid_high_logit_tokens() -> None:
     mock_llm = MagicMock(spec=Small_LLM_Model)
     mock_llm.encode.return_value = np.array([[10, 11]])
 
-    # Sequence of raw logits returned at each LLM call:
-    # Even though token 0 ('Sure!') always has +999.0 and ',' has +500.0 on the
-    # step right after '2', -inf masking must reject them!
     logits_per_step = [
-        # Step 1 (after '2'): ',' has +500, '.' has +5 -> '.' MUST win!
+        [999.0, 0.0, 10.0, 500.0, 0.0, 2.0, 500.0],
         [999.0, 0.0, 1.0, 500.0, 5.0, 0.0, 0.0],
-        # Step 2 (after '2.'): '0' has +8 -> '0' wins!
         [999.0, 0.0, 1.0, 500.0, 0.0, 8.0, 0.0],
-        # Step 3 (after '2.0'): '}}' has +9 -> completes '2.0}}'!
         [999.0, 0.0, 1.0, 0.0, 0.0, 2.0, 9.0],
     ]
-    # Note: Before '2', allowed tokens for first char of float are '2' (id 2),
-    # so if >1 numeric tokens are valid ('2', '0'), let's prepend step 0:
-    logits_per_step.insert(
-        0,
-        # Step 0 (start of number): 'Sure!' has +999, '2' has +10 -> '2' wins!
-        [999.0, 0.0, 10.0, 500.0, 0.0, 2.0, 500.0],
-    )
     mock_llm.get_logits_from_input_ids.side_effect = logits_per_step
 
     decoder = ConstrainedDecoder(model=mock_llm, vocab=vocab, cache=cache)
