@@ -60,6 +60,7 @@ uv run python -m src \
 - `make lint` — Run `flake8` and `mypy` with all mandatory flags.
 - `make lint-strict` — Run `flake8` and `mypy --strict`.
 - `make clean` — Remove `__pycache__`, `.mypy_cache`, and `.pytest_cache` artifacts.
+- `make fclean` — Using clean and remove virtual environment.
 
 ---
 
