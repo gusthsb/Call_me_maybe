@@ -58,13 +58,24 @@ def build_prompt(
         _format_function_catalog_entry(fn) for fn in functions
     )
     system_msg = (
-        "Select the best tool and extract exact parameters as JSON: "
+        "You are a precise function-calling engine. "
+        "Choose the single best tool for the user request and extract "
+        "accurate parameter values.\n"
+        "Rules:\n"
+        "- Output ONLY valid JSON matching: "
         '{"name": "<tool>", "parameters": {...}}\n'
-        "Rules: 'number' is float (e.g. 2.0), 'integer' is int (e.g. 4); "
-        "preserve exact string characters (escape \\\\ and \\\", drop only "
-        "outer wrapping quotes); for regex substitution, 'replacement' "
-        "applies per match (e.g. '*').\n"
-        f"Tools:\n{tools_block}"
+        "- Format 'number' as float with decimals (e.g. 2.0) and "
+        "'integer' as whole int (e.g. 4).\n"
+        "- Preserve exact characters from the request: keep leading slashes, "
+        "backslashes (escaped as '\\\\'), and literal double quotes inside "
+        "strings (escaped as '\\\"'); only omit outer quotes that wrap the "
+        "entire argument.\n"
+        "- In regex substitution, 'replacement' applies per single match "
+        "(use a single '*' rather than repeating it), and match both "
+        "uppercase and lowercase letters when case is unspecified.\n"
+        'Example output: {"name": "fn_demo", "parameters": {"x": 2.0, '
+        '"s": "say \\"hi\\""}}\n\n'
+        f"Available tools:\n{tools_block}"
     )
     return (
         f"<|im_start|>system\n{system_msg}<|im_end|>\n"
@@ -164,19 +175,6 @@ def _enum_choices_for_spec(spec: ParameterSpec) -> list[str]:
         else:
             rendered.append(" " + json.dumps(item, ensure_ascii=False))
     return rendered
-
-
-def _longest_common_prefix(strings: list[str]) -> str:
-    """Return the longest common prefix shared by a non-empty list."""
-    if not strings:
-        return ""
-    first = min(strings)
-    last = max(strings)
-    idx = 0
-    limit = min(len(first), len(last))
-    while idx < limit and first[idx] == last[idx]:
-        idx += 1
-    return first[:idx]
 
 
 def _value_prefix_for_spec(spec: ParameterSpec) -> str:
@@ -304,44 +302,24 @@ class ConstrainedDecoder(BaseModel):
 
     def _decode_slot(
         self,
-        prompt_ids: list[int],
-        json_prefix: str,
+        input_ids: list[int],
         spec: ParameterSpec | None,
         choices: list[str] | None,
         next_literal: str,
     ) -> tuple[str, int]:
         """Autoregressively decode one constrained JSON value slot.
 
-        Fast-forwards deterministic prefixes (common prefixes across literal
-        choices, unique remaining choice, and opening delimiters for strings
-        and containers) to avoid redundant LLM forward passes.
-
         Returns:
             Tuple of (complete_slot_buffer, consumed_next_literal_chars).
         """
         buffer = ""
-        if choices is None and spec is not None:
-            if spec.type == "string":
-                buffer = ' "'
-            elif spec.type == "array":
-                buffer = " ["
-            elif spec.type == "object":
-                buffer = " {"
-
-        current_ids = prompt_ids + self._encode_ids(json_prefix + buffer)
+        current_ids = list(input_ids)
 
         while True:
             if choices is not None:
                 matching = [c for c in choices if c.startswith(buffer)]
                 if len(matching) == 1:
                     return matching[0], 0
-                if len(matching) > 1:
-                    lcp = _longest_common_prefix(matching)
-                    if len(lcp) > len(buffer):
-                        buffer = lcp
-                        current_ids = prompt_ids + self._encode_ids(
-                            json_prefix + buffer
-                        )
                 allowed = self._allowed_for_choices(
                     buffer, choices, next_literal
                 )
@@ -433,8 +411,7 @@ class ConstrainedDecoder(BaseModel):
         params_open = ', "parameters": {'
 
         name_buf, consumed = self._decode_slot(
-            prompt_ids,
-            json_text,
+            prompt_ids + self._encode_ids(json_text),
             spec=None,
             choices=name_choices,
             next_literal=params_open,
@@ -468,8 +445,7 @@ class ConstrainedDecoder(BaseModel):
                     slot_choices = [" true", " false"]
 
                 slot_buf, consumed = self._decode_slot(
-                    prompt_ids,
-                    json_text,
+                    prompt_ids + self._encode_ids(json_text),
                     spec=spec,
                     choices=slot_choices,
                     next_literal=next_lit,
