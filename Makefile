@@ -1,4 +1,13 @@
-UV := $(shell command -v uv 2>/dev/null || echo .venv/bin/uv)
+CACHE_USER := $(shell id -un)
+ifndef CACHE_BASE
+CACHE_BASE := $(shell if [ -d /goinfre ] && [ -w /goinfre ]; then echo /goinfre/$(CACHE_USER)/call_me_maybe; else echo /tmp/$(CACHE_USER)/call_me_maybe; fi)
+endif
+
+export HF_HOME ?= $(CACHE_BASE)/hf_cache
+export UV_CACHE_DIR ?= $(CACHE_BASE)/uv_cache
+export UV_PROJECT_ENVIRONMENT ?= $(CACHE_BASE)/venv
+
+UV := $(shell command -v uv 2>/dev/null || echo $(UV_PROJECT_ENVIRONMENT)/bin/uv)
 
 .PHONY: install run debug clean lint lint-strict test
 
